@@ -1,11 +1,14 @@
-// Slider de imágenes de la página principal
+"use strict";
+
+// Slider de productos destacados de la página principal
 const Slider = {
   contenedor: null,
   items: [],
   puntos: [],
   indice: 0,
   intervalo: null,
-  tiempo: 4000,
+  tiempo: 4500,
+  eventosAgregados: false,
 
   iniciar(idContenedor) {
     this.contenedor = document.getElementById(idContenedor);
@@ -13,21 +16,34 @@ const Slider = {
       return;
     }
 
+    this.detener();
     this.items = Array.from(this.contenedor.querySelectorAll(".slider__item"));
     if (this.items.length === 0) {
       return;
     }
 
     this.crearPuntos();
-    this.agregarEventos();
+    if (!this.eventosAgregados) {
+      this.agregarEventos();
+      this.eventosAgregados = true;
+    }
+
     this.mostrar(0);
-    this.reproducir();
+    if (this.items.length > 1) {
+      this.reproducir();
+    }
   },
 
   crearPuntos() {
     const zonaPuntos = this.contenedor.querySelector(".slider__puntos");
+    if (!zonaPuntos) {
+      return;
+    }
 
-    this.items.forEach((item, posicion) => {
+    zonaPuntos.innerHTML = "";
+    this.puntos = [];
+
+    this.items.forEach((_, posicion) => {
       const punto = document.createElement("button");
       punto.type = "button";
       punto.className = "slider__punto";
@@ -53,20 +69,42 @@ const Slider = {
       });
     });
 
-    // Se pausa mientras el mouse está encima
+    // Navegación por teclado cuando el slider tiene el foco
+    this.contenedor.addEventListener("keydown", (evento) => {
+      if (evento.key === "ArrowLeft") {
+        this.anterior();
+        this.reiniciar();
+      } else if (evento.key === "ArrowRight") {
+        this.siguiente();
+        this.reiniciar();
+      }
+    });
+
+    // Se pausa mientras el mouse está encima o un control interno tiene foco
     this.contenedor.addEventListener("mouseenter", () => this.detener());
     this.contenedor.addEventListener("mouseleave", () => this.reproducir());
+    this.contenedor.addEventListener("focusin", () => this.detener());
+    this.contenedor.addEventListener("focusout", () => this.reproducir());
   },
 
   mostrar(posicion) {
     const total = this.items.length;
-    this.indice = (posicion + total) % total;
+    if (total === 0) {
+      return;
+    }
+
+    this.indice = ((posicion % total) + total) % total;
 
     this.items.forEach((item, i) => {
-      item.classList.toggle("activo", i === this.indice);
+      const activo = i === this.indice;
+      item.classList.toggle("activo", activo);
+      item.setAttribute("aria-hidden", String(!activo));
     });
+
     this.puntos.forEach((punto, i) => {
-      punto.classList.toggle("activo", i === this.indice);
+      const activo = i === this.indice;
+      punto.classList.toggle("activo", activo);
+      punto.setAttribute("aria-current", activo ? "true" : "false");
     });
   },
 
@@ -80,11 +118,17 @@ const Slider = {
 
   reproducir() {
     this.detener();
+    if (this.items.length <= 1) {
+      return;
+    }
     this.intervalo = setInterval(() => this.siguiente(), this.tiempo);
   },
 
   detener() {
-    clearInterval(this.intervalo);
+    if (this.intervalo !== null) {
+      clearInterval(this.intervalo);
+      this.intervalo = null;
+    }
   },
 
   reiniciar() {
